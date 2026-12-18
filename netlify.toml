@@ -1,0 +1,4 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "Helmet detect-20261218T043051Z-1-001/Helmet detect/โฟลเดอร์ไม่มีชื่อ/web"
