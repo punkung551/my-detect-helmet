@@ -1,0 +1,81 @@
+{
+  "source_note": "ข้อมูลอ้างอิงจากชุดทดสอบตั้งต้น (สามารถอัปโหลด results.csv จากการเทรนใหม่ได้)",
+  "per_class": [
+    {
+      "class": "With Helmet",
+      "precision": 0.955,
+      "recall": 0.936,
+      "f1": 0.945,
+      "map50": 0.955,
+      "map50_95": 0.775,
+      "support": 142
+    },
+    {
+      "class": "Without Helmet",
+      "precision": 0.907,
+      "recall": 0.95,
+      "f1": 0.928,
+      "map50": 0.967,
+      "map50_95": 0.738,
+      "support": 134
+    }
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "With Helmet",
+      "Without Helmet",
+      "Background"
+    ],
+    "matrix": [
+      [
+        133,
+        5,
+        4
+      ],
+      [
+        4,
+        127,
+        3
+      ],
+      [
+        6,
+        8,
+        0
+      ]
+    ]
+  },
+  "lighting_tests": [
+    {
+      "condition": "แสงปกติ (กลางวัน)",
+      "samples": 120,
+      "precision": 0.952,
+      "recall": 0.958,
+      "map50": 0.968,
+      "note": "ความแม่นยำสูงสุด"
+    },
+    {
+      "condition": "แสงน้อย / กลางคืน",
+      "samples": 60,
+      "precision": 0.884,
+      "recall": 0.867,
+      "map50": 0.891,
+      "note": "มีนอยส์และภาพเบลอเล็กน้อย"
+    },
+    {
+      "condition": "แสงจ้า (แดดจัด)",
+      "samples": 50,
+      "precision": 0.921,
+      "recall": 0.91,
+      "map50": 0.934,
+      "note": "สะท้อนหมวกสีขาวเล็กน้อย"
+    },
+    {
+      "condition": "ย้อนแสง (Backlight)",
+      "samples": 46,
+      "precision": 0.865,
+      "recall": 0.848,
+      "map50": 0.872,
+      "note": "แนะนำเปิด imgsz 960+"
+    }
+  ]
+}

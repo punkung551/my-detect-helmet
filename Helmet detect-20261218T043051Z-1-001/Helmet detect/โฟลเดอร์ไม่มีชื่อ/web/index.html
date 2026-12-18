@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Traffic AI — ระบบตรวจจับผู้ไม่สวมหมวกนิรภัย</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 1. LOGIN VIEW -->
+  <section id="loginView" class="login-wrap">
+    <form id="loginForm" class="login-card" autocomplete="off">
+      <div class="login-logo">AI</div>
+      <h1>Smart Traffic AI</h1>
+      <p class="login-sub">ระบบตรวจจับและบริหารจัดการผู้ไม่สวมหมวกนิรภัย</p>
+
+      <label for="loginUser">ชื่อผู้ใช้</label>
+      <input id="loginUser" type="text" placeholder="admin หรือ viewer" required />
+
+      <label for="loginPass">รหัสผ่าน</label>
+      <div class="pw-wrap">
+        <input id="loginPass" type="password" placeholder="กรอกรหัสผ่าน" required />
+        <button id="toggleLoginPw" type="button" class="pw-eye" title="แสดง/ซ่อนรหัสผ่าน">แสดง</button>
+      </div>
+
+      <div id="loginError" class="login-alert hidden"></div>
+      <div id="lockCountdownBox" class="lock-box hidden">
+        บัญชีถูกล็อกชั่วคราว กรุณารอ <strong class="mono" id="lockSeconds">60</strong> วินาที
+      </div>
+
+      <button id="loginBtn" type="submit" class="btn btn-primary btn-full">เข้าสู่ระบบ</button>
+
+      <div class="login-hint">
+        <span>บัญชีเริ่มต้น:</span>
+        <code>admin / admin1234</code> · <code>viewer / viewer1234</code>
+      </div>
+    </form>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar no-print">
+      <div class="sb-brand">
+        <div class="sb-logo">AI</div>
+        <div>
+          <div class="sb-title">Smart Traffic AI</div>
+          <div class="sb-sub">Helmet Command</div>
+        </div>
+      </div>
+
+      <nav class="sb-nav" id="navMenu">
+        <button class="nav-item active" data-page="dashboard" type="button">แดชบอร์ด</button>
+        <button class="nav-item" data-page="live" type="button">กล้องสด &amp; วิเคราะห์</button>
+        <button class="nav-item" data-page="history" type="button">ประวัติการตรวจจับ</button>
+        <button class="nav-item" data-page="model" type="button">ประสิทธิภาพโมเดล</button>
+        <button class="nav-item admin-only" data-page="reports" type="button">รายงาน (A4 / CSV)</button>
+        <button class="nav-item admin-only" data-page="system" type="button">สถานะระบบ</button>
+        <button class="nav-item admin-only" data-page="users" type="button">จัดการผู้ใช้ &amp; Audit</button>
+        <button class="nav-item admin-only" data-page="settings" type="button">ตั้งค่าระบบ</button>
+      </nav>
+
+      <div class="sb-footer">
+        <div class="user-card">
+          <div id="userDisplayName" class="u-name">-</div>
+          <span id="userRoleBadge" class="role-badge">user</span>
+        </div>
+        <button id="logoutBtn" class="btn btn-sm btn-ghost btn-full" type="button">ออกจากระบบ</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap">
+      <header class="topbar no-print">
+        <div class="tb-left">
+          <button id="mobileMenuBtn" class="icon-btn mobile-only" type="button">เมนู</button>
+          <h2 id="pageTitle">แดชบอร์ดภาพรวม</h2>
+        </div>
+        <div class="tb-right">
+          <button id="themeBtn" class="icon-btn" type="button" title="สลับโหมดสี">มืด</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 2. DASHBOARD -->
+        <section id="page-dashboard" class="page">
+          <div class="kpi-5">
+            <div class="kpi-card kpi-blue">
+              <div class="kpi-label">ตรวจพบวันนี้ทั้งหมด</div>
+              <div class="kpi-value mono" id="dTodayTotal">0</div>
+            </div>
+            <div class="kpi-card kpi-red">
+              <div class="kpi-label">ไม่สวมหมวก (no_helmet)</div>
+              <div class="kpi-value mono" id="dNoHelmet">0</div>
+            </div>
+            <div class="kpi-card kpi-green">
+              <div class="kpi-label">สวมหมวก (helmet)</div>
+              <div class="kpi-value mono" id="dHelmet">0</div>
+            </div>
+            <div class="kpi-card kpi-orange">
+              <div class="kpi-label">จำนวนมอเตอร์ไซค์</div>
+              <div class="kpi-value mono" id="dBikes">0</div>
+            </div>
+            <div class="kpi-card kpi-slate">
+              <div class="kpi-label">สัดส่วนไม่สวมหมวก</div>
+              <div class="kpi-value mono" id="dNoPct">0%</div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="panel card-pad">
+              <div class="card-head">
+                <h3>กราฟรายชั่วโมง (วันนี้)</h3>
+                <span class="legend-mini"><i class="sw sw-red"></i>ไม่สวม <i class="sw sw-green"></i>สวม</span>
+              </div>
+              <div id="chartHourly" class="svg-chart"></div>
+            </div>
+            <div class="panel card-pad">
+              <div class="card-head">
+                <h3>กราฟรายวัน (7 วันล่าสุด)</h3>
+                <span class="legend-mini"><i class="sw sw-red"></i>ไม่สวม <i class="sw sw-green"></i>สวม</span>
+              </div>
+              <div id="chartDaily" class="svg-chart"></div>
+            </div>
+            <div class="panel card-pad">
+              <div class="card-head">
+                <h3>กราฟรายกล้อง</h3>
+                <span class="legend-mini"><i class="sw sw-red"></i>ไม่สวม <i class="sw sw-green"></i>สวม</span>
+              </div>
+              <div id="chartCamera" class="svg-chart"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel card-pad">
+              <div class="card-head"><h3>เหตุการณ์ล่าสุด</h3></div>
+              <div id="dashRecentList" class="recent-list"></div>
+            </div>
+            <div class="panel card-pad">
+              <div class="card-head"><h3>สถานะกล้องทุกตัว</h3></div>
+              <div id="dashCamSummary" class="cam-summary-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. LIVE CAMERA & UPLOAD -->
+        <section id="page-live" class="page hidden">
+          <div class="panel card-pad">
+            <div class="toolbar-row">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-primary grid-btn active" data-grid="1" type="button">1 กล้อง</button>
+                <button class="btn btn-sm btn-ghost grid-btn" data-grid="2" type="button">2 กล้อง</button>
+                <button class="btn btn-sm btn-ghost grid-btn" data-grid="4" type="button">4 กล้อง</button>
+              </div>
+              <span class="muted">คลิกที่ภาพกล้องเพื่อขยายเต็มจอ · ตั้งค่าแหล่งกล้องได้ที่หน้า "ตั้งค่าระบบ"</span>
+            </div>
+            <div id="cameraGrid" class="cam-grid grid-1"></div>
+          </div>
+
+          <!-- Browser / Visitor Camera -->
+          <div class="panel card-pad">
+            <div class="toolbar-row">
+              <div>
+                <h3>กล้องจากเครื่องผู้ชม (Browser / มือถือ)</h3>
+                <p class="muted">เปิดกล้องเว็บแคมหรือกล้องมือถือของผู้ที่กำลังดูหน้าเว็บนี้</p>
+              </div>
+              <div class="btn-group">
+                <select id="browserFacingSelect" style="width:auto">
+                  <option value="user">กล้องหน้า (Webcam / Front)</option>
+                  <option value="environment">กล้องหลัง (มือถือ Rear)</option>
+                </select>
+                <button id="startBrowserCamBtn" class="btn btn-sm btn-primary" type="button">เปิดกล้องเครื่องนี้</button>
+                <button id="stopBrowserCamBtn" class="btn btn-sm btn-danger hidden" type="button">ปิดกล้อง</button>
+              </div>
+            </div>
+
+            <div id="browserHttpsWarn" class="login-alert hidden" style="margin-bottom:0.75rem">
+              เบราว์เซอร์อนุญาตให้เปิดกล้องเฉพาะบน <code>localhost</code> หรือเว็บที่เป็น <code>https://</code> เท่านั้น (หากเข้าจากเครื่องอื่นให้เปิดผ่าน Cloudflare Tunnel หรือ ngrok เพื่อรับลิงก์ HTTPS)
+            </div>
+
+            <div class="browser-cam-wrap">
+              <div id="browserCamPlaceholder" class="cam-placeholder">กดปุ่ม "เปิดกล้องเครื่องนี้" เพื่อเริ่มตรวจจับจากกล้องของคุณ</div>
+              <div id="browserCamStage" class="browser-cam-stage hidden">
+                <video id="browserVideo" autoplay playsinline muted></video>
+                <canvas id="browserOverlay"></canvas>
+              </div>
+            </div>
+            <div class="cam-foot" style="padding:0.5rem 0 0">
+              <span id="browserCamStats" class="mono">พร้อมใช้งาน</span>
+              <span class="muted">ส่งภาพวิเคราะห์ ~5 FPS เพื่อไม่ให้หน่วงเครื่องเซิร์ฟเวอร์</span>
+            </div>
+          </div>
+
+          <!-- Quick Image & Video File Analyzer -->
+          <div class="panel card-pad">
+            <div class="card-head">
+              <h3>ทดสอบตรวจจับจากไฟล์ภาพ / วิดีโอ</h3>
+              <span class="muted" id="uploadStatusText">พร้อมใช้งาน</span>
+            </div>
+            <div class="upload-split">
+              <label class="dropzone" for="liveImgInput">
+                <input id="liveImgInput" type="file" accept="image/*" hidden />
+                <span>อัปโหลดภาพเพื่อตรวจจับทันที</span>
+              </label>
+              <label class="dropzone" for="liveVidInput">
+                <input id="liveVidInput" type="file" accept="video/*,.mp4,.avi,.mov,.mkv" hidden />
+                <span>อัปโหลดวิดีโอวิเคราะห์ต่อเนื่อง</span>
+              </label>
+            </div>
+            <div id="uploadResultWrap" class="upload-result hidden">
+              <div class="upload-result-head">
+                <span id="uploadResultMeta"></span>
+                <button id="stopUploadVideoBtn" class="btn btn-sm btn-danger hidden" type="button">หยุดวิดีโอ</button>
+              </div>
+              <img id="uploadResultImg" alt="ผลตรวจจับจากไฟล์" />
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. DETECTION HISTORY -->
+        <section id="page-history" class="page hidden">
+          <div class="panel card-pad">
+            <div class="filter-bar">
+              <input id="hSearch" type="text" placeholder="ค้นหาชื่อกล้อง / จุดติดตั้ง..." />
+              <input id="hStart" type="datetime-local" title="ตั้งแต่เวลา" />
+              <input id="hEnd" type="datetime-local" title="ถึงเวลา" />
+              <select id="hCam"><option value="">ทุกกล้อง</option></select>
+              <select id="hCls">
+                <option value="">ทุกคลาส</option>
+                <option value="no_helmet">ไม่สวมหมวก (no_helmet)</option>
+                <option value="helmet">สวมหมวก (helmet)</option>
+              </select>
+              <input id="hMinConf" type="number" min="0" max="100" step="5" placeholder="Conf ขั้นต่ำ (%)" />
+              <button id="hFilterBtn" class="btn btn-primary btn-sm" type="button">ค้นหา</button>
+              <button id="hResetBtn" class="btn btn-ghost btn-sm" type="button">ล้างตัวกรอง</button>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ภาพ</th>
+                    <th>วันที่ / เวลา</th>
+                    <th>กล้อง / จุดติดตั้ง</th>
+                    <th>คลาส</th>
+                    <th>ความมั่นใจ</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTbody"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination">
+              <span id="hPageInfo" class="muted">หน้า 1 / 1 (ทั้งหมด 0 รายการ)</span>
+              <div class="btn-group">
+                <button id="hPrevBtn" class="btn btn-sm btn-ghost" type="button">← ก่อนหน้า</button>
+                <button id="hNextBtn" class="btn btn-sm btn-ghost" type="button">ถัดไป →</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. MODEL PERFORMANCE -->
+        <section id="page-model" class="page hidden">
+          <div class="panel card-pad">
+            <div class="toolbar-row">
+              <div>
+                <h3 id="mHeaderInfo">ข้อมูลโมเดล</h3>
+                <p class="muted" id="mSourceNote"></p>
+              </div>
+              <div class="btn-group admin-only">
+                <select id="mModelSelect" aria-label="สลับไฟล์โมเดล"></select>
+                <label class="btn btn-sm btn-primary" for="resultsCsvInput">
+                  อัปโหลด results.csv
+                  <input id="resultsCsvInput" type="file" accept=".csv" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-5">
+            <div class="kpi-card kpi-blue"><div class="kpi-label">Precision</div><div class="kpi-value mono" id="mPrec">-</div></div>
+            <div class="kpi-card kpi-green"><div class="kpi-label">Recall</div><div class="kpi-value mono" id="mRec">-</div></div>
+            <div class="kpi-card kpi-orange"><div class="kpi-label">F1 Score</div><div class="kpi-value mono" id="mF1">-</div></div>
+            <div class="kpi-card kpi-slate"><div class="kpi-label">mAP@0.5</div><div class="kpi-value mono" id="mMap50">-</div></div>
+            <div class="kpi-card kpi-red"><div class="kpi-label">mAP@0.5:0.95</div><div class="kpi-value mono" id="mMap95">-</div></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel card-pad">
+              <div class="card-head">
+                <h3>กราฟ Loss ตาม Epoch</h3>
+                <span class="legend-mini"><i class="sw sw-blue"></i>Train Loss <i class="sw sw-red"></i>Val Loss</span>
+              </div>
+              <div id="chartLoss" class="svg-chart"></div>
+            </div>
+            <div class="panel card-pad">
+              <div class="card-head">
+                <h3>กราฟ Precision / Recall / mAP ตาม Epoch</h3>
+                <span class="legend-mini"><i class="sw sw-blue"></i>P <i class="sw sw-green"></i>R <i class="sw sw-orange"></i>mAP@0.5</span>
+              </div>
+              <div id="chartMetrics" class="svg-chart"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel card-pad">
+              <h3>Confusion Matrix</h3>
+              <div id="confusionBox" class="table-wrap"></div>
+            </div>
+            <div class="panel card-pad">
+              <h3>ตารางรายคลาส (Per-Class)</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>คลาส</th><th>Precision</th><th>Recall</th><th>F1</th><th>mAP@0.5</th><th>mAP@0.5:0.95</th></tr></thead>
+                  <tbody id="perClassTbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel card-pad">
+            <h3>ตารางทดสอบตามสภาพแสง</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>สภาพแสง</th><th>จำนวนตัวอย่าง</th><th>Precision</th><th>Recall</th><th>mAP@0.5</th><th>หมายเหตุ</th></tr></thead>
+                <tbody id="lightingTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. REPORTS (ADMIN) -->
+        <section id="page-reports" class="page hidden">
+          <div class="panel card-pad no-print">
+            <div class="filter-bar">
+              <input id="rStart" type="date" />
+              <input id="rEnd" type="date" />
+              <select id="rCam"><option value="">ทุกกล้อง</option></select>
+              <select id="rCls">
+                <option value="">ทุกคลาส</option>
+                <option value="no_helmet">ไม่สวมหมวก</option>
+                <option value="helmet">สวมหมวก</option>
+              </select>
+              <button id="rLoadBtn" class="btn btn-primary btn-sm" type="button">ดึงรายงาน</button>
+              <button id="rExportBtn" class="btn btn-ghost btn-sm" type="button">⬇ Export CSV</button>
+              <button id="rPrintBtn" class="btn btn-ghost btn-sm" type="button">พิมพ์ / บันทึก PDF (A4)</button>
+            </div>
+          </div>
+
+          <div id="printableReport" class="panel card-pad print-sheet">
+            <div class="print-header">
+              <div>
+                <h2>รายงานสรุปการตรวจจับผู้ไม่สวมหมวกนิรภัย</h2>
+                <p id="rScopeText">ช่วงข้อมูล: ทั้งหมด</p>
+              </div>
+              <div class="print-meta">
+                <div>ผู้พิมพ์: <span id="rPrinter">-</span></div>
+                <div>วันที่พิมพ์: <span id="rPrintDate">-</span></div>
+              </div>
+            </div>
+
+            <div class="kpi-5 report-kpi">
+              <div class="kpi-card"><div class="kpi-label">รายการทั้งหมด</div><div class="kpi-value mono" id="rTotal">0</div></div>
+              <div class="kpi-card"><div class="kpi-label">ไม่สวมหมวก</div><div class="kpi-value mono" id="rNoHelmet">0</div></div>
+              <div class="kpi-card"><div class="kpi-label">สวมหมวก</div><div class="kpi-value mono" id="rHelmet">0</div></div>
+              <div class="kpi-card"><div class="kpi-label">สัดส่วนไม่สวมหมวก</div><div class="kpi-value mono" id="rPct">0%</div></div>
+              <div class="kpi-card"><div class="kpi-label">Confidence เฉลี่ย</div><div class="kpi-value mono" id="rAvgConf">0%</div></div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="report-table">
+                <thead>
+                  <tr><th>#</th><th>วันที่</th><th>เวลา</th><th>จุดกล้อง</th><th>คลาส</th><th>Confidence</th></tr>
+                </thead>
+                <tbody id="reportTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. SYSTEM STATUS (ADMIN) -->
+        <section id="page-system" class="page hidden">
+          <div class="kpi-5">
+            <div class="kpi-card kpi-blue"><div class="kpi-label">CPU Usage</div><div class="kpi-value mono" id="sysCpu">-</div></div>
+            <div class="kpi-card kpi-green"><div class="kpi-label">RAM Usage</div><div class="kpi-value mono" id="sysRam">-</div></div>
+            <div class="kpi-card kpi-orange"><div class="kpi-label">GPU / Device</div><div class="kpi-value mono" id="sysGpu" style="font-size:1.1rem">-</div></div>
+            <div class="kpi-card kpi-slate"><div class="kpi-label">Evidence / DB</div><div class="kpi-value mono" id="sysDisk" style="font-size:1.1rem">-</div></div>
+            <div class="kpi-card kpi-blue"><div class="kpi-label">Uptime / Model</div><div class="kpi-value mono" id="sysUptime" style="font-size:1.1rem">-</div></div>
+          </div>
+
+          <div class="panel card-pad">
+            <div class="card-head">
+              <h3>สถานะกล้องแต่ละตัว</h3>
+              <a class="btn btn-sm btn-primary" href="/api/system/log_download">⬇ ดาวน์โหลด System Log</a>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>ชื่อกล้อง</th><th>สถานะ</th><th>FPS</th><th>เวลาเฟรมล่าสุด</th><th>Reconnect</th></tr></thead>
+                <tbody id="sysCamTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel card-pad">
+            <h3>ข้อผิดพลาดล่าสุด (Warnings / Errors)</h3>
+            <div id="sysErrorList" class="error-log-list"></div>
+          </div>
+        </section>
+
+        <!-- 8. USER MANAGEMENT & AUDIT (ADMIN) -->
+        <section id="page-users" class="page hidden">
+          <div class="grid-2">
+            <div class="panel card-pad">
+              <h3>จัดการบัญชีผู้ใช้ (2 บัญชี)</h3>
+              <div id="usersList" class="users-list"></div>
+            </div>
+
+            <div class="panel card-pad">
+              <h3>เปลี่ยนรหัสผ่าน</h3>
+              <form id="changePwForm" class="stack-form">
+                <label for="pwAccount">เลือกบัญชี</label>
+                <select id="pwAccount">
+                  <option value="admin">admin (ผู้ดูแลระบบ)</option>
+                  <option value="viewer">viewer (ผู้ดูข้อมูล)</option>
+                </select>
+                <label for="pwNew">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
+                <input id="pwNew" type="password" minlength="6" required />
+                <button class="btn btn-primary" type="submit">บันทึกรหัสผ่านใหม่</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel card-pad">
+            <div class="toolbar-row">
+              <h3>ประวัติการเข้าสู่ระบบ / Audit Log</h3>
+              <div class="btn-group">
+                <input id="auditSearch" type="text" placeholder="ค้นหาผู้ใช้ / การกระทำ..." />
+                <select id="auditStatus">
+                  <option value="">ทุกสถานะ</option>
+                  <option value="success">สำเร็จ</option>
+                  <option value="failed">ล้มเหลว</option>
+                  <option value="info">ทั่วไป</option>
+                </select>
+                <button id="auditSearchBtn" class="btn btn-sm btn-primary" type="button">ค้นหา</button>
+                <button id="auditClearBtn" class="btn btn-sm btn-danger" type="button">ล้างประวัติ</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>เหตุการณ์</th><th>เป้าหมาย</th><th>รายละเอียด</th><th>สถานะ</th><th>IP</th></tr></thead>
+                <tbody id="auditTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. SYSTEM SETTINGS (ADMIN) -->
+        <section id="page-settings" class="page hidden">
+          <form id="settingsForm" class="stack-form">
+            <div class="panel card-pad">
+              <h3>พารามิเตอร์ตรวจจับ &amp; ประสิทธิภาพ</h3>
+              <div class="form-grid">
+                <div>
+                  <label for="setConf">Confidence Threshold (0.1 – 1.0)</label>
+                  <input id="setConf" type="number" min="0.1" max="1.0" step="0.05" required />
+                </div>
+                <div>
+                  <label for="setImgsz">ขนาดภาพประมวลผล (imgsz)</label>
+                  <select id="setImgsz">
+                    <option value="480">480</option>
+                    <option value="640">640</option>
+                    <option value="960">960</option>
+                    <option value="1280">1280</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="setFrameSkip">ข้ามเฟรม (Frame Skip 1–15)</label>
+                  <input id="setFrameSkip" type="number" min="1" max="15" required />
+                </div>
+                <div>
+                  <label for="setCooldown">Cooldown กันบันทึกซ้ำ (วินาที)</label>
+                  <input id="setCooldown" type="number" min="0" max="300" step="1" required />
+                </div>
+                <div>
+                  <label for="setEvidenceDir">โฟลเดอร์เก็บหลักฐาน</label>
+                  <input id="setEvidenceDir" type="text" required />
+                </div>
+                <div>
+                  <label for="setRetention">จำนวนวันเก็บหลักฐาน/Log (วัน)</label>
+                  <input id="setRetention" type="number" min="1" max="3650" required />
+                </div>
+                <div>
+                  <label for="setTimeout">Session Timeout (นาที)</label>
+                  <input id="setTimeout" type="number" min="1" max="1440" required />
+                </div>
+                <div class="checkbox-cell">
+                  <label><input id="setDual" type="checkbox" /> เปิดใช้ Dual Model (นับรถจักรยานยนต์)</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel card-pad">
+              <h3>การตั้งค่ากล้อง (สูงสุด 4 จุด)</h3>
+              <div id="camConfigList" class="cam-config-list"></div>
+            </div>
+
+            <div class="panel card-pad">
+              <h3>การแจ้งเตือน (Web / LINE / Telegram)</h3>
+              <div class="form-grid">
+                <div class="checkbox-cell"><label><input id="setWebPopup" type="checkbox" /> แสดงป๊อปอัปแจ้งเตือนบนเว็บ</label></div>
+                <div class="checkbox-cell"><label><input id="setWebSound" type="checkbox" /> เปิดเสียงเตือนบนเว็บ</label></div>
+                <div>
+                  <label for="setWebDur">ระยะเวลาแสดงป๊อปอัป (วินาที)</label>
+                  <input id="setWebDur" type="number" min="1" max="30" required />
+                </div>
+                <div></div>
+
+                <div class="checkbox-cell"><label><input id="setLineOn" type="checkbox" /> เปิดแจ้งเตือน LINE Notify</label></div>
+                <div>
+                  <label for="setLineToken">LINE Notify Token</label>
+                  <div class="pw-wrap">
+                    <input id="setLineToken" type="password" placeholder="วาง LINE Token" />
+                    <button type="button" class="pw-eye token-eye" data-target="setLineToken">แสดง</button>
+                  </div>
+                </div>
+
+                <div class="checkbox-cell"><label><input id="setTgOn" type="checkbox" /> เปิดแจ้งเตือน Telegram</label></div>
+                <div>
+                  <label for="setTgToken">Telegram Bot Token</label>
+                  <div class="pw-wrap">
+                    <input id="setTgToken" type="password" placeholder="123456:ABC..." />
+                    <button type="button" class="pw-eye token-eye" data-target="setTgToken">แสดง</button>
+                  </div>
+                </div>
+                <div>
+                  <label for="setTgChat">Telegram Chat ID</label>
+                  <input id="setTgChat" type="text" placeholder="-1001234567890" />
+                </div>
+                <div style="display:flex;align-items:flex-end">
+                  <button id="testNotifyBtn" class="btn btn-ghost" type="button">ทดสอบส่งแจ้งเตือน</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-actions">
+              <button id="resetSettingsBtn" class="btn btn-ghost" type="button">↺ คืนค่าเริ่มต้น</button>
+              <button class="btn btn-primary" type="submit">บันทึกและใช้งานทันที</button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Camera / Evidence Modal -->
+  <div id="imageModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <strong id="modalTitle">รายละเอียด</strong>
+        <button id="modalCloseBtn" class="icon-btn" type="button">ปิด</button>
+      </div>
+      <img id="modalImg" alt="ภาพขยาย" />
+      <div class="modal-foot">
+        <div id="modalMeta" class="muted"></div>
+        <a id="modalDlBtn" class="btn btn-sm btn-primary hidden" download="evidence.jpg">⬇ ดาวน์โหลดรูป</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong id="confirmTitle">ยืนยันการดำเนินการ</strong>
+      </div>
+      <p id="confirmBody" style="margin:0.75rem 0 1.1rem"></p>
+      <div class="modal-foot" style="justify-content:flex-end">
+        <button id="confirmCancelBtn" class="btn btn-sm btn-ghost" type="button">ยกเลิก</button>
+        <button id="confirmOkBtn" class="btn btn-sm btn-danger" type="button">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
